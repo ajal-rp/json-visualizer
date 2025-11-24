@@ -13,6 +13,16 @@ class SchemaUserService:
 
         self.db = db
         self.user = user
+    
+    @staticmethod
+    def _truncate_password(password: str) -> str:
+        """Safely truncate password to 72 bytes for bcrypt"""
+        password_bytes = password.encode('utf-8')
+        if len(password_bytes) > 72:
+            # Truncate at 72 bytes and decode back to string
+            # Use 'ignore' to handle any cut-off multi-byte characters
+            return password_bytes[:72].decode('utf-8', errors='ignore')
+        return password
 
     def get_user_details(self, email: str):
 
@@ -25,16 +35,9 @@ class SchemaUserService:
         print("=" * 50, end="\n")
         print(f"calling user save {self.user}")
         
-        # ✅ Get password and truncate to 72 bytes (bcrypt limit)
-        raw_password = self.user.password
-        password_bytes = raw_password.encode('utf-8')
-        print(f"Raw password length: {len(password_bytes)} bytes")
-        
-        # Truncate to 72 bytes if needed
-        if len(password_bytes) > 72:
-            password_bytes = password_bytes[:72]
-            raw_password = password_bytes.decode('utf-8', errors='ignore')
-            print(f"Truncated password length: {len(raw_password.encode('utf-8'))} bytes")
+        # Truncate password to 72 bytes (bcrypt limit)
+        raw_password = self._truncate_password(self.user.password)
+        print(f"Password length after truncation: {len(raw_password.encode('utf-8'))} bytes")
         
         user = User(
             id=uuid.uuid4(),
@@ -54,14 +57,9 @@ class SchemaUserService:
         print("=" * 50, end="\n")
         print("calling hash password")
         
-        # ✅ Ensure password is truncated to 72 bytes before hashing
-        password_bytes = password.encode('utf-8')
-        print(f"Hashing password of length: {len(password_bytes)} bytes")
-        
-        if len(password_bytes) > 72:
-            password_bytes = password_bytes[:72]
-            password = password_bytes.decode('utf-8', errors='ignore')
-            print(f"Truncated password to: {len(password.encode('utf-8'))} bytes")
+        # Ensure password is truncated to 72 bytes before hashing
+        password = self._truncate_password(password)
+        print(f"Hashing password of length: {len(password.encode('utf-8'))} bytes")
         
         try:
             hashed = self.pwd_context.hash(password)
@@ -76,14 +74,9 @@ class SchemaUserService:
         print("=" * 50, end="\n")
         print("Calling password verify method")
         
-        plain_bytes = len(plain_password.encode('utf-8'))
-        print(f"Plain password length: {plain_bytes} bytes")
-        
-        # ✅ Truncate plain password to 72 bytes if needed (same as during hash)
-        if plain_bytes > 72:
-            print("Password longer than 72 bytes, truncating...")
-            plain_password = plain_password.encode('utf-8')[:72].decode('utf-8', errors='ignore')
-            print(f"Truncated to: {len(plain_password.encode('utf-8'))} bytes")
+        # Truncate plain password to 72 bytes if needed (same as during hash)
+        plain_password = self._truncate_password(plain_password)
+        print(f"Plain password length: {len(plain_password.encode('utf-8'))} bytes")
 
         try:
             # This will auto-detect the hash algorithm (bcrypt or argon2)
