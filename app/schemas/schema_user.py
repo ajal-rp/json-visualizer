@@ -1,13 +1,11 @@
 from app.models.User import User
 from sqlalchemy.orm import Session
 from datetime import timezone, datetime
-from passlib.context import CryptContext
+import bcrypt
 import uuid
 
 
 class SchemaUserService:
-    # Support both bcrypt and argon2 for backward compatibility
-    pwd_context = CryptContext(schemes=["bcrypt", "argon2"], deprecated="auto")
 
     def __init__(self, db: Session, user: User):
 
@@ -62,15 +60,17 @@ class SchemaUserService:
         print(f"Hashing password of length: {len(password.encode('utf-8'))} bytes")
         
         try:
-            hashed = self.pwd_context.hash(password)
+            # Use bcrypt directly
+            salt = bcrypt.gensalt()
+            hashed = bcrypt.hashpw(password.encode('utf-8'), salt)
             print("✅ Password hashed successfully")
-            return hashed
+            return hashed.decode('utf-8')
         except Exception as e:
             print(f"❌ Error hashing password: {str(e)}")
             raise
 
     def _validate_password(self, hashed_password: str, plain_password: str) -> bool:
-        """Verify hashed password against plain password (supports bcrypt and argon2)"""
+        """Verify hashed password against plain password"""
         print("=" * 50, end="\n")
         print("Calling password verify method")
         
@@ -79,8 +79,11 @@ class SchemaUserService:
         print(f"Plain password length: {len(plain_password.encode('utf-8'))} bytes")
 
         try:
-            # This will auto-detect the hash algorithm (bcrypt or argon2)
-            result = self.pwd_context.verify(plain_password, hashed_password)
+            # Use bcrypt directly to verify
+            result = bcrypt.checkpw(
+                plain_password.encode('utf-8'),
+                hashed_password.encode('utf-8')
+            )
             print(f"✅ Password verification result: {result}")
             return result
         except Exception as e:
